@@ -52,6 +52,16 @@ section{background:#fff;border:1.5px solid var(--line);border-radius:14px;paddin
 .lastt{font-size:13px;color:var(--muted);text-align:right;min-width:92px}
 .lastt.due{color:#B3261E;font-weight:700}
 .done{height:40px;border-radius:8px;border:2px solid #3A3F46;background:#fff;font-weight:700;font-size:14px;padding:0 12px;cursor:pointer}
+.hbtn{height:48px;border-radius:24px;border:2px solid var(--ink);background:#fff;font-size:16px;font-weight:700;padding:0 18px;cursor:pointer}
+#hist{display:none}#hist.on{display:block}#grid.off{display:none}
+.hnav{display:flex;align-items:center;gap:12px;margin-bottom:12px}.hnav h2{margin:0;font-size:22px;min-width:200px;text-align:center}
+.hnav button{width:48px;height:48px;border-radius:24px;border:2px solid var(--line);background:#fff;font-size:22px;cursor:pointer}
+.hsum{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:16px}.hsum div{background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:10px 16px;font-size:15px}.hsum b{font-size:24px;display:block}
+.hday{background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:10px 14px;margin-bottom:10px}
+.hday h3{margin:0 0 6px;font-size:16px}.hit{display:flex;gap:10px;align-items:center;padding:5px 0;font-size:16px;border-top:1px solid #EFEDE8}.hit:first-of-type{border-top:none}
+.dot{width:28px;height:28px;border-radius:50%;color:#fff;font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center;flex:none}
+.hit .tm{margin-left:auto;color:var(--muted);font-size:13px}
+.empty{color:var(--muted);font-size:16px;padding:20px 0}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;font-size:16px;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.show{opacity:1}
 </style>
@@ -65,9 +75,11 @@ section{background:#fff;border:1.5px solid var(--line);border-radius:14px;paddin
     <button class="pbtn" data-p="R">Rachel</button>
     <button class="pbtn" data-p="M">Melody</button>
   </div>
+  <button class="hbtn" id="hbtn">History</button>
   <div class="tally" id="tally"></div>
 </header>
 <div class="grid" id="grid"></div>
+<div id="hist"></div>
 <div class="toast" id="toast"></div>
 <script>
 const NAMES={J:"Jose",R:"Rachel",M:"Melody"};
@@ -185,6 +197,34 @@ document.addEventListener("click",e=>{
     const arr=S.events[id]=S.events[id]||[];const last=arr[arr.length-1];
     if(last&&Date.now()-last.t<3e5){arr.pop();toast("Undone")}else{arr.push({p:S.person,t:Date.now()});if(arr.length>24)arr.shift();toast("Marked done")}
     save();render();return}
+});
+
+const NAMEOF={};SECTIONS.forEach(sec=>sec.tasks.forEach(t=>NAMEOF[t[0]]=t[1]));
+let histOn=false,histMonth=null;
+function renderHist(){
+  const h=$("#hist");if(!histOn){h.classList.remove("on");$("#grid").classList.remove("off");$("#hbtn").textContent="History";return}
+  h.classList.add("on");$("#grid").classList.add("off");$("#hbtn").textContent="Back to board";
+  const now=new Date();if(!histMonth)histMonth=new Date(now.getFullYear(),now.getMonth(),1);
+  const mk=monthKey(histMonth),items=[];
+  Object.entries(S.checks).forEach(([k,c])=>{if(monthKey(new Date(c.t))===mk)items.push({id:k.split("|")[0],p:c.p,t:c.t})});
+  Object.entries(S.events).forEach(([id,arr])=>arr.forEach(e=>{if(monthKey(new Date(e.t))===mk)items.push({id,p:e.p,t:e.t})}));
+  items.sort((a,b)=>b.t-a.t);
+  const cnt={J:0,R:0,M:0};items.forEach(i=>{if(cnt[i.p]!==undefined)cnt[i.p]++});
+  const isNow=mk===monthKey(now);
+  let html=`<div class="hnav"><button id="hprev" aria-label="Previous month">&lsaquo;</button><h2>${histMonth.toLocaleDateString(undefined,{month:"long",year:"numeric"})}</h2><button id="hnext" aria-label="Next month" ${isNow?"disabled style=\"opacity:.3\"":""}>&rsaquo;</button></div>`;
+  html+=`<div class="hsum">${["J","R","M"].map(p=>`<div style="color:var(--${p})"><b>${cnt[p]}</b>${NAMES[p]}</div>`).join("")}<div><b>${items.length}</b>Total</div></div>`;
+  if(!items.length)html+=`<div class="empty">Nothing checked off this month.</div>`;
+  let curDay="";
+  items.forEach(i=>{const d=new Date(i.t),dk=ymd(d);
+    if(dk!==curDay){if(curDay)html+="</div>";curDay=dk;html+=`<div class="hday"><h3>${d.toLocaleDateString(undefined,{weekday:"long",month:"short",day:"numeric"})}</h3>`}
+    html+=`<div class="hit"><span class="dot" style="background:var(--${i.p})">${i.p}</span><span>${NAMEOF[i.id]||i.id}</span><span class="tm">${d.toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"})}</span></div>`});
+  if(curDay)html+="</div>";
+  h.innerHTML=html;
+}
+document.addEventListener("click",e=>{
+  if(e.target.closest("#hbtn")){histOn=!histOn;histMonth=null;renderHist();window.scrollTo(0,0);return}
+  if(e.target.closest("#hprev")){histMonth=new Date(histMonth.getFullYear(),histMonth.getMonth()-1,1);renderHist();return}
+  if(e.target.closest("#hnext")){const n=new Date(histMonth.getFullYear(),histMonth.getMonth()+1,1);if(n<=new Date()){histMonth=n;renderHist()}return}
 });
 let lastDay=ymd(new Date());
 setInterval(()=>{const d=ymd(new Date());if(d!==lastDay){lastDay=d;render()}},60000);
