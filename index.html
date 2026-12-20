@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FBFAF7">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Chore Board</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--ink:#1F2328;--muted:#5C626B;--line:#D9D6CF;--bg:#FBFAF7;--J:#245E9E;--R:#1D7A46;--M:#9C2D63}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,Roboto,"Segoe UI",system-ui,sans-serif}
+body{padding:16px 20px 40px;user-select:none;-webkit-user-select:none}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;border-bottom:2px solid var(--ink);padding-bottom:12px;margin-bottom:16px}
+h1{margin:0;font-size:32px;letter-spacing:-.5px}
+.month{font-size:16px;color:var(--muted);font-weight:600}
+.who{display:flex;gap:8px;margin-left:auto;align-items:center}
+.who span{font-size:14px;color:var(--muted);margin-right:4px}
+.pbtn{min-width:96px;height:48px;border-radius:24px;border:2px solid currentColor;background:#fff;font-size:17px;font-weight:700;cursor:pointer;padding:0 16px}
+.pbtn.on{color:#fff!important}
+.pbtn[data-p=J]{color:var(--J)}.pbtn[data-p=J].on{background:var(--J)}
+.pbtn[data-p=R]{color:var(--R)}.pbtn[data-p=R].on{background:var(--R)}
+.pbtn[data-p=M]{color:var(--M)}.pbtn[data-p=M].on{background:var(--M)}
+.tally{display:flex;gap:14px;font-size:15px;color:var(--muted);width:100%}
+.tally b{font-size:17px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:16px;align-items:start}
+.col{display:flex;flex-direction:column;gap:16px}
+section{background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:12px 14px}
+.sh{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.pill{font-weight:700;font-size:18px;padding:5px 12px;border-radius:8px;white-space:nowrap}
+.sub{flex:1;font-size:13px;color:var(--muted)}
+.labels{display:flex;gap:5px}
+.labels i{font-style:normal;width:40px;text-align:center;font-size:12px;font-weight:700;line-height:1.2}
+.labels i.now{text-decoration:underline;text-underline-offset:3px}
+.row{display:flex;align-items:center;gap:10px;min-height:48px;border-top:1px solid #EFEDE8}
+.row:first-of-type{border-top:none}
+.row.wrap{flex-wrap:wrap;padding-bottom:8px}.row.wrap .t{flex-basis:calc(100% - 50px)}.row.wrap .boxes{width:100%;justify-content:space-between}
+.box .d{color:#8A9099;font-size:12px;font-weight:700;line-height:1.1}
+.own{width:40px;height:40px;border-radius:50%;border:2px dashed #B9B5AC;background:#fff;font-weight:700;font-size:15px;color:#8A9099;flex:none;cursor:pointer}
+.own.J{border:2px solid var(--J);color:var(--J)}.own.R{border:2px solid var(--R);color:var(--R)}.own.M{border:2px solid var(--M);color:var(--M);cursor:default}
+.t{flex:1;font-size:17px;line-height:1.25;padding:6px 0}
+.t small{display:block;font-size:13px;color:var(--muted);margin-top:2px}
+.boxes{display:flex;gap:5px}
+.box{width:40px;height:40px;border-radius:8px;border:2px solid #3A3F46;background:#fff;font-weight:800;font-size:16px;color:#fff;cursor:pointer;padding:0}
+.box.now{box-shadow:0 0 0 3px #F2C14E}
+.box.J{background:var(--J);border-color:var(--J)}.box.R{background:var(--R);border-color:var(--R)}.box.M{background:var(--M);border-color:var(--M)}
+.last{display:flex;align-items:center;gap:8px}
+.lastt{font-size:13px;color:var(--muted);text-align:right;min-width:92px}
+.lastt.due{color:#B3261E;font-weight:700}
+.done{height:40px;border-radius:8px;border:2px solid #3A3F46;background:#fff;font-weight:700;font-size:14px;padding:0 12px;cursor:pointer}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;font-size:16px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.show{opacity:1}
+</style>
+</head>
+<body>
+<header>
+  <h1>Chore Board</h1>
+  <div class="month" id="month"></div>
+  <div class="who"><span>Who's checking?</span>
+    <button class="pbtn" data-p="J">Jose</button>
+    <button class="pbtn" data-p="R">Rachel</button>
+    <button class="pbtn" data-p="M">Melody</button>
+  </div>
+  <div class="tally" id="tally"></div>
+</header>
+<div class="grid" id="grid"></div>
+<div class="toast" id="toast"></div>
+<script>
+const NAMES={J:"Jose",R:"Rachel",M:"Melody"};
+const SECTIONS=[
+ {col:0,id:"daily",title:"Daily reset",sub:"tap the day when done, clears Monday",color:"#8A3B2E",tint:"#F9E4DF",kind:"daily",owner:false,tasks:[
+  ["d1","Cooking cleanup"],["d2","Wipe kitchen surfaces"],["d3","Vacuum kitchen + living room"],["d4","Clear shower hair"],["d5","Brush dogs"]]},
+ {col:0,id:"mel",title:"Melody's jobs",sub:"",color:"#9C2D63",tint:"#F8E3EE",kind:"mixed",fixed:"M",tasks:[
+  ["m1","Scoop cat litter","daily"],
+  ["m2","Bathroom clean","weekly","Vanity + sink, toilet + bowl, shower + hair stopper, floor, mirror, garbage"],
+  ["m3","Fresh hand towel","weekly"],["m4","Clean cat bowl","weekly"],["m5","Sweep room","weekly"],
+  ["m6","Shake mat","weekly"],["m7","Vacuum cat tower","weekly"],
+  ["m8","Full litter change","last","every 2 to 3 weeks",21],
+  ["m9","Organize bath closet + sink","monthly"]]},
+ {col:1,id:"weekly",title:"Weekly",sub:"one box per week",color:"#245E9E",tint:"#E3EDF8",kind:"weekly",owner:true,tasks:[
+  ["w1","Clean dog bowls"],["w2","Pick up dog poop"],["w3","Water plants"],["w4","Cat ears"],["w5","Dog ears + nails"],
+  ["w6","Vacuum bedroom + closet"],["w7","Vacuum laundry room"],["w8","Oven grates"],["w9","Wash rugs + dog towels"],
+  ["w10","Wash rug + liner"],["w11","Change bed sheets"]]},
+ {col:1,id:"bi",title:"Every other week",sub:"floor day",color:"#17705F",tint:"#DDF1EC",kind:"biweekly",owner:true,tasks:[
+  ["b1","Mop hard floors"],["b2","Dust bedroom fan + furniture"],["b3","Wipe washer + dryer tops"],["b4","Wash dog beds"],
+  ["b5","Door + window glass"],["b6","Air purifier screen"]]},
+ {col:2,id:"mo",title:"Monthly",sub:"once this month",color:"#9A4F12",tint:"#FBEADB",kind:"monthly",owner:true,tasks:[
+  ["o1","Replace DampRid"],["o2","Door + window tracks"],["o3","Hot water down drain"],["o4","Dust trim + baseboards"],
+  ["o5","Dust intake vent"],["o6","Clean vacuum filter"],["o7","Dust wall decor"],["o8","Cobwebs"]]},
+ {col:2,id:"q",title:"Quarterly + as needed",sub:"tap Done, it remembers when",color:"#5B4294",tint:"#ECE6F6",kind:"last",owner:true,tasks:[
+  ["q1","Furnace filter","every 3 months",90],["q2","Wash kitchen walls","every 3 months",90],["q3","Clean inside washer","every 3 months",90],
+  ["q4","Air purifier filter"],["q5","Vet appointments"],["q6","Pet meds on schedule"],["q7","Order pet meds"],
+  ["q8","Trim paws + bathe dogs"],["q9","Restock pet food + litter"],["q10","Restock toiletries"]]}
+];
+const KEY="choreboard.v1";
+let S;try{S=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){S={}}
+S.checks=S.checks||{};S.owners=S.owners||{};S.events=S.events||{};S.person=S.person||null;
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+const pad=n=>String(n).padStart(2,"0");
+function ymd(d){return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())}
+function monthKey(d){return d.getFullYear()+"-"+pad(d.getMonth()+1)}
+function monday(d){const m=new Date(d);m.setHours(0,0,0,0);m.setDate(m.getDate()-((m.getDay()+6)%7));return m}
+function periodInfo(kind,now){
+  if(kind==="daily"){const m=monday(now);return{key:"W"+ymd(m),n:7,cur:(now.getDay()+6)%7,labels:[..."MTWTFSS"].map((c,i)=>{const x=new Date(m);x.setDate(m.getDate()+i);return c+"<br>"+x.getDate()})}}
+  const mk=monthKey(now),day=now.getDate();
+  if(kind==="weekly")return{key:mk,n:4,cur:Math.min(3,Math.floor((day-1)/7)),labels:["Wk 1","Wk 2","Wk 3","Wk 4"]};
+  if(kind==="biweekly")return{key:mk,n:2,cur:day<=15?0:1,labels:["1st","2nd"]};
+  return{key:mk,n:1,cur:0,labels:["✓"]};
+}
+const $=s=>document.querySelector(s);
+let toastT;function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("show");clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove("show"),1600)}
+function fmtDate(ts){const d=new Date(ts);return d.toLocaleDateString(undefined,{month:"short",day:"numeric"})}
+function render(){
+  const now=new Date();
+  $("#month").textContent=now.toLocaleDateString(undefined,{month:"long",year:"numeric"});
+  document.querySelectorAll(".pbtn").forEach(b=>b.classList.toggle("on",b.dataset.p===S.person));
+  const mk=monthKey(now),cnt={J:0,R:0,M:0};
+  Object.values(S.checks).forEach(c=>{if(monthKey(new Date(c.t))===mk&&cnt[c.p]!==undefined)cnt[c.p]++});
+  Object.values(S.events).forEach(arr=>arr.forEach(e=>{if(monthKey(new Date(e.t))===mk&&cnt[e.p]!==undefined)cnt[e.p]++}));
+  $("#tally").innerHTML="This month: "+["J","R","M"].map(p=>`<span style="color:var(--${p})"><b>${cnt[p]}</b> ${NAMES[p]}</span>`).join("");
+  const cols=[document.createElement("div"),document.createElement("div"),document.createElement("div")];
+  cols.forEach(c=>c.className="col");
+  SECTIONS.forEach(sec=>{
+    const el=document.createElement("section");
+    const showLabels=sec.kind!=="mixed"&&sec.kind!=="last"&&sec.kind!=="daily";
+    const pi=showLabels?periodInfo(sec.kind,now):null;
+    el.innerHTML=`<div class="sh"><span class="pill" style="background:${sec.tint};color:${sec.color}">${sec.title}</span><span class="sub">${sec.sub}</span>${pi?`<span class="labels">${pi.labels.map((l,i)=>`<i class="${i===pi.cur&&pi.n>1?"now":""}" style="color:${sec.color}">${l}</i>`).join("")}</span>`:""}</div>`;
+    sec.tasks.forEach(t=>{
+      const [id,name,a,b,c]=t;
+      const kind=sec.kind==="mixed"?a:sec.kind;
+      const note=sec.kind==="mixed"?(kind==="last"?b:b&&kind!=="last"?b:""):"";
+      const subtxt=sec.kind==="mixed"?(kind==="weekly"&&b?b:kind==="last"?"":""):(sec.kind==="last"&&a?a:"");
+      const dueDays=sec.kind==="mixed"?c:b;
+      const row=document.createElement("div");row.className="row"+(kind==="daily"?" wrap":"");
+      let own="";
+      if(sec.fixed)own=`<button class="own M" tabindex="-1">M</button>`;
+      else if(sec.owner){const o=S.owners[id]||"";own=`<button class="own ${o}" data-own="${id}" aria-label="Owner">${o||"?"}</button>`}
+      let tagline="";
+      if(sec.kind==="mixed"&&kind!=="weekly")tagline=kind==="last"?b:kind;
+      row.innerHTML=`${own}<div class="t">${name}${subtxt?`<small>${subtxt}</small>`:""}${tagline?`<small style="color:${sec.color};font-weight:700">${tagline}</small>`:""}</div>`;
+      if(kind==="last"){
+        const ev=(S.events[id]||[]),lastE=ev[ev.length-1];
+        let txt="never done",due=false;
+        if(lastE){const days=Math.floor((now-lastE.t)/864e5);txt=`${fmtDate(lastE.t)} by ${NAMES[lastE.p]}`;if(dueDays&&days>=dueDays)due=true}
+        else if(dueDays)due=true;
+        const w=document.createElement("div");w.className="last";
+        w.innerHTML=`<span class="lastt ${due?"due":""}">${due?"Due · ":""}${txt}</span><button class="done" data-done="${id}">Done</button>`;
+        row.appendChild(w);
+      }else{
+        const p=periodInfo(kind,now);
+        const bx=document.createElement("div");bx.className="boxes";
+        for(let i=0;i<p.n;i++){
+          const k=id+"|"+p.key+"|"+i,c=S.checks[k];
+          const b=document.createElement("button");
+          b.className="box"+(c?" "+c.p:"")+(i===p.cur&&p.n>1?" now":"");
+          b.dataset.k=k;if(c)b.textContent=c.p;else if(kind==="daily")b.innerHTML=`<span class="d">${p.labels[i]}</span>`;
+          b.setAttribute("aria-label",name+" "+(p.labels[i]||"").replace("<br>"," "));
+          bx.appendChild(b);
+        }
+        row.appendChild(bx);
+      }
+      el.appendChild(row);
+    });
+    cols[sec.col].appendChild(el);
+  });
+  const g=$("#grid");g.innerHTML="";cols.forEach(c=>g.appendChild(c));
+}
+document.addEventListener("click",e=>{
+  const pb=e.target.closest(".pbtn");
+  if(pb){S.person=S.person===pb.dataset.p?null:pb.dataset.p;save();render();return}
+  const ow=e.target.closest("[data-own]");
+  if(ow){const id=ow.dataset.own,cur=S.owners[id]||"";S.owners[id]=cur===""?"J":cur==="J"?"R":"";if(!S.owners[id])delete S.owners[id];save();render();return}
+  const bx=e.target.closest(".box");
+  if(bx){const k=bx.dataset.k;
+    if(S.checks[k]){delete S.checks[k];save();render();toast("Cleared");return}
+    if(!S.person){toast("Tap your name at the top first");return}
+    S.checks[k]={p:S.person,t:Date.now()};save();render();return}
+  const dn=e.target.closest("[data-done]");
+  if(dn){const id=dn.dataset.done;
+    if(!S.person){toast("Tap your name at the top first");return}
+    const arr=S.events[id]=S.events[id]||[];const last=arr[arr.length-1];
+    if(last&&Date.now()-last.t<3e5){arr.pop();toast("Undone")}else{arr.push({p:S.person,t:Date.now()});if(arr.length>24)arr.shift();toast("Marked done")}
+    save();render();return}
+});
+let lastDay=ymd(new Date());
+setInterval(()=>{const d=ymd(new Date());if(d!==lastDay){lastDay=d;render()}},60000);
+render();
+if("serviceWorker" in navigator&&location.protocol==="https:"){navigator.serviceWorker.register("sw.js").catch(()=>{})}
+</script>
+</body>
+</html>
